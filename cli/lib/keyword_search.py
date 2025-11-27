@@ -75,6 +75,16 @@ class InvertedIndex():
         idf = self.get_idf(term)
         return tf * idf
     
+    def get_bm25_idf(self, term: str) -> float :
+        tokens = tokenize_text(term)
+        if len(tokens) != 1:
+            raise ValueError("term must be a single token")
+        token = tokens[0]
+        doc_count = len(self.docmap)
+        term_doc_count = len(self.index.get(token, set()))
+        return math.log((doc_count - term_doc_count + 0.5) / (term_doc_count + 0.5) + 1)
+    
+
 def build_command() -> None:
     index = InvertedIndex()
     index.build()
@@ -130,6 +140,8 @@ def tokenize_text(text: str) -> list[str]:
 
 
     return stemmed_words
+
+
 def tf_command(doc_id: int, term:str) -> int: 
     index = InvertedIndex()
     index.load()
@@ -141,7 +153,11 @@ def idf_command(term: str) -> float:
 
     return index.get_idf(term)
 
+def bm25_idf_command(term: str) -> float:
+    index = InvertedIndex()
+    index.load()
 
+    return index.get_bm25_idf(term)
 
 def tfidf_command(doc_id: int, term:str) -> float: 
     index = InvertedIndex()
