@@ -1,4 +1,5 @@
 from collections import Counter, defaultdict
+import math
 import os
 from .search_utils import (
     DEFAULT_SEARCH_LIMIT,CACHE_DIR, 
@@ -59,6 +60,16 @@ class InvertedIndex():
         doc_ids = self.index.get(term, set())
         return sorted(list(doc_ids))
 
+    def get_idf(self, term: str) -> float: 
+
+        tokens = tokenize_text(term)
+        if len(tokens) != 1:
+            raise ValueError("term must be a single token")
+        token = tokens[0]
+        doc_count = len(self.docmap)
+        term_doc_count = len(self.index.get(token, set()))
+        return math.log((doc_count + 1) / (term_doc_count + 1))
+
 def build_command() -> None:
     index = InvertedIndex()
     index.build()
@@ -118,3 +129,12 @@ def tf_command(doc_id: int, term:str) -> int:
     index = InvertedIndex()
     index.load()
     return index.get_tf(doc_id, term)
+
+def idf_command(term: str) -> float: 
+    index = InvertedIndex()
+    index.load()
+
+    return index.get_idf(term)
+
+
+
