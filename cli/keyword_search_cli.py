@@ -8,6 +8,8 @@ from lib.keyword_search import (
     idf_command,
     tfidf_command, 
     bm25_idf_command,
+    BM25_K1, 
+    bm25_tf_command, 
 
 )
 
@@ -24,6 +26,12 @@ def main() -> None:
     tf_parser = subparsers.add_parser( "tf", help="Get term frequency for a given document ID and term")
     tf_parser.add_argument("doc_id", type=int, help="Document ID")
     tf_parser.add_argument("term", type=str, help="Term  to get frequency for")
+
+    bm25_tf_parser = subparsers.add_parser( "bm25tf", help="Get BM25 TF score for a given document ID and term")
+    bm25_tf_parser.add_argument("doc_id", type=int, help="Document ID")
+    bm25_tf_parser.add_argument("term", type=str, help="Term to get BM25 TF score for")
+    bm25_tf_parser.add_argument("k1", type=float, nargs='?', default=BM25_K1, help="Tunable BM25 K1 parameter")
+
 
 
     idf_parser = subparsers.add_parser( "idf", help="Calculate the IDF for the given term")
@@ -59,6 +67,10 @@ def main() -> None:
         case "bm25idf":
             bm25idf = bm25_idf_command(args.term)
             print(f"BM25 IDF score of '{args.term}': {bm25idf:.2f}")
+        case "bm25tf":
+            bm25tf = bm25_tf_command(args.doc_id, args.term)
+            print(f"BM25 TF score of '{args.term}' in document '{args.doc_id}': {bm25tf:.2f}")
+
 
 
         case "tfidf":

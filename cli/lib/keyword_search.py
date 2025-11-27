@@ -2,7 +2,7 @@ from collections import Counter, defaultdict
 import math
 import os
 from .search_utils import (
-    DEFAULT_SEARCH_LIMIT,CACHE_DIR, 
+    DEFAULT_SEARCH_LIMIT,CACHE_DIR, BM25_K1, 
     load_movies,
     load_stopwords,
     
@@ -49,17 +49,16 @@ class InvertedIndex():
         for token in set(tokens):
             self.index[token].add(doc_id)
         self.term_frequencies[doc_id].update(tokens)
+    
     def get_tf(self, doc_id, term) -> int:
         tokens = tokenize_text(term)
         if len(tokens) != 1:
             raise ValueError("term must be a single token") 
         token = tokens[0]
         return self.term_frequencies[doc_id][token]
-
     def get_documents(self, term: str) -> list:
         doc_ids = self.index.get(term, set())
         return sorted(list(doc_ids))
-
     def get_idf(self, term: str) -> float: 
 
         tokens = tokenize_text(term)
@@ -69,7 +68,6 @@ class InvertedIndex():
         doc_count = len(self.docmap)
         term_doc_count = len(self.index.get(token, set()))
         return math.log((doc_count + 1) / (term_doc_count + 1))
-    
     def get_tf_idf(self, doc_id: int, term: str) -> float:
         tf = self.get_tf(doc_id, term)
         idf = self.get_idf(term)
@@ -84,6 +82,10 @@ class InvertedIndex():
         term_doc_count = len(self.index.get(token, set()))
         return math.log((doc_count - term_doc_count + 0.5) / (term_doc_count + 0.5) + 1)
     
+    def get_bm25_tf(self, doc_id, term, k1 = BM25_K1) -> float: 
+        tf = self.get_tf(doc_id= doc_id, term= term)
+        return (tf * (k1 + 1)) / (tf + k1)
+
 
 def build_command() -> None:
     index = InvertedIndex()
@@ -146,6 +148,12 @@ def tf_command(doc_id: int, term:str) -> int:
     index = InvertedIndex()
     index.load()
     return index.get_tf(doc_id, term)
+
+def bm25_tf_command(doc_id: int, term:str) -> float:
+    index = InvertedIndex()
+    index.load()
+    return index.get_bm25_tf(doc_id, term)
+
 
 def idf_command(term: str) -> float: 
     index = InvertedIndex()
