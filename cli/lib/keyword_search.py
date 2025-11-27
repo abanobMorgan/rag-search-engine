@@ -2,10 +2,10 @@ from collections import Counter, defaultdict
 import math
 import os
 from .search_utils import (
-    DEFAULT_SEARCH_LIMIT,CACHE_DIR, BM25_K1, BM25_B,
+    DEFAULT_SEARCH_LIMIT,CACHE_DIR, BM25_K1, BM25_B ,SCORE_PRECISION,
     load_movies,
     load_stopwords,
-    
+    format_search_result,
     
     )
 import string   
@@ -97,7 +97,6 @@ class InvertedIndex():
         doc_count = len(self.docmap)
         term_doc_count = len(self.index.get(token, set()))
         return math.log((doc_count - term_doc_count + 0.5) / (term_doc_count + 0.5) + 1)
-    
     def get_bm25_tf(self, doc_id, term, k1 = BM25_K1, b = BM25_B) -> float: 
         tf = self.get_tf(doc_id= doc_id, term= term)
         doc_length = self.doc_lengths.get(doc_id, 0)
@@ -106,7 +105,33 @@ class InvertedIndex():
 
         
         return (tf * (k1 + 1)) / (tf + k1 * length_norm)
+    def bm25(self, doc_id, term) -> float:
+        bm25_idf = self.get_bm25_idf(term)
+        bm25_tf = self.get_bm25_tf(doc_id, term)
+        return bm25_idf * bm25_tf
+    
+    def bm25_search(self, query, limit) -> list[dict]:
+        query_tokens = tokenize_text(query)
+        scores = defaultdict(float)
+        for doc_id in self.docmap: 
+            score = 0.0
+            for query_token in query_tokens:
+                score += self.bm25(doc_id, query_token)
+            scores[doc_id] = score
+        
+        sorted_docs = sorted(scores.items(), key=lambda x:x[1] , reverse=True)
+        results = [] 
+        for doc_id, score in sorted_docs[:limit]:
+            doc = self.docmap[doc_id]
+            formatted_result = format_search_result(
+                doc_id = doc["id"], 
+                title = doc["title"],
+                document = doc["description"],
+                score = score
+            )
+            results.append(formatted_result)
 
+        return results
 
 def build_command() -> None:
     index = InvertedIndex()
@@ -135,9 +160,10 @@ def search_command(query: str, limit:int = DEFAULT_SEARCH_LIMIT) -> list[dict]:
 
     return results
 
-
-
-
+def bm25search_command(query:str, limit:int = DEFAULT_SEARCH_LIMIT) -> list[dict] : 
+    idx = InvertedIndex()
+    idx.load()
+    return idx.bm25_search(query, limit)
 def preprocess_text(text: str) -> str:
     text = text.lower()
     text = text.translate(str.maketrans("", "", string.punctuation))
