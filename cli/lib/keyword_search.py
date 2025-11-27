@@ -1,6 +1,52 @@
-from .search_utils import DEFAULT_SEARCH_LIMIT, load_movies, load_stopwords
+from collections import defaultdict
+import os
+from .search_utils import (
+    DEFAULT_SEARCH_LIMIT,CACHE_DIR, 
+    load_movies,
+    load_stopwords,
+    
+    
+    )
 import string   
 from nltk.stem import PorterStemmer
+import pickle
+
+class InvertedIndex(): 
+    def __init__(self):
+        self.index = defaultdict(set)
+        self.docmap: dict[int, dict] = {}
+        self.index_path = os.path.join(CACHE_DIR, "index.pkl")
+        self.docmap_path = os.path.join(CACHE_DIR, "docmap.pkl")
+
+    def build(self):
+        movies = load_movies()
+        for movie in movies: 
+            doc_id = movie["id"]
+            doc_description = f"{movie['title']} {movie['description']}"
+            self.docmap[doc_id] = movie
+            self.__add_document(doc_id, doc_description)    
+    def save(self) -> None: 
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        with open(self.index_path, "wb") as f:
+            pickle.dump(self.index, f)
+        with open(self.docmap_path, "wb") as f:
+            pickle.dump(self.docmap, f)
+
+    def __add_document(self, doc_id:int, text:str) -> None: 
+        tokens = tokenize_text(text)
+        for token in set(tokens):
+            self.index[token].add(doc_id)
+
+    def get_documents(self, term: str) -> list:
+        doc_ids = self.index.get(term, set())
+        return sorted(list(doc_ids))
+
+def build_command() -> None:
+    index = InvertedIndex()
+    index.build()
+    index.save()
+    docs = index.get_documents("merida")
+    print(f"First document for token 'merida' = {docs[0]}")
 
 
 

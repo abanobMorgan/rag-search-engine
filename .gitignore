@@ -1,4 +1,4 @@
 /data/
 *__pycache__/*
-_uv.lock
+uv.lock
 cache/
