@@ -31,7 +31,12 @@ class InvertedIndex():
             pickle.dump(self.index, f)
         with open(self.docmap_path, "wb") as f:
             pickle.dump(self.docmap, f)
-
+    def load(self) -> None: 
+        with open(self.index_path, "rb") as f: 
+            self.index = pickle.load(f)
+        with open(self.docmap_path, "rb") as f:
+            self.docmap = pickle.load(f)
+        
     def __add_document(self, doc_id:int, text:str) -> None: 
         tokens = tokenize_text(text)
         for token in set(tokens):
@@ -45,30 +50,31 @@ def build_command() -> None:
     index = InvertedIndex()
     index.build()
     index.save()
-    docs = index.get_documents("merida")
-    print(f"First document for token 'merida' = {docs[0]}")
+
 
 
 
 def search_command(query: str, limit:int = DEFAULT_SEARCH_LIMIT) -> list[dict]:
-    movies = load_movies()
-    results = [] 
-    for movie in movies: 
-        query_tokens = tokenize_text(query)
-        title_tokens = tokenize_text(movie["title"])
-        if has_matching_token(query_tokens, title_tokens):
-            results.append(movie)
-            if len(results) >= limit: 
-                break
+    idx = InvertedIndex()
+    idx.load()
+    query_tokens = tokenize_text(query)
+    seen, results = set(), []
+
+    for query_token in query_tokens:
+        matching_doc_ids = idx.get_documents(query_token)
+        for doc_id in matching_doc_ids:
+            if doc_id in seen:
+                continue
+            seen.add(doc_id)
+            doc = idx.docmap[doc_id]
+            results.append(doc)
+            if len(results) >= limit:
+                return results
 
     return results
 
-def has_matching_token(query_tokens: list[str], title_tokens: list[str]) -> bool:
-    for query_token in query_tokens:
-        for title_token in title_tokens: 
-            if query_token in title_token:
-                return True
-    return False
+
+
 
 def preprocess_text(text: str) -> str:
     text = text.lower()
