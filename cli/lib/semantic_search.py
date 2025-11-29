@@ -4,7 +4,7 @@ import os
 from sentence_transformers import SentenceTransformer
 import numpy as np
 from .search_utils import (
-    CACHE_DIR, DEFAULT_SEARCH_LIMIT,
+    CACHE_DIR, DEFAULT_SEARCH_LIMIT, DEFAULT_CHUNK_SIZE,
     load_movies,
 )
 
@@ -121,3 +121,17 @@ def semantic_search(query, limit=DEFAULT_SEARCH_LIMIT):
         print(f"{i}. {result['title']} (score: {result['score']:.4f})")
         print(f"   {result['description'][:100]}...")
         print()
+
+def fixed_size_chunking(text: str, chunk_size: int = DEFAULT_CHUNK_SIZE) -> list[str]:
+    words = text.split()
+    chunks = [
+        " ".join(words[i: i+chunk_size] ) for i in range(0, len(words), chunk_size)
+    ]
+    return chunks
+
+def chunk_text(text, chunk_size=DEFAULT_CHUNK_SIZE): 
+    chunks = fixed_size_chunking(text, chunk_size)
+    print(f"Chunking {len(text)} characters")
+    for i, chunk in enumerate(chunks, 1): 
+
+        print(f"{i}. {chunk}")

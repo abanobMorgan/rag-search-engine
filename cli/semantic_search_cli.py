@@ -6,8 +6,10 @@ from lib.semantic_search import (
     embed_text, 
     verify_embeddings, 
     embed_query_text,
-    DEFAULT_SEARCH_LIMIT,
+    DEFAULT_SEARCH_LIMIT,DEFAULT_CHUNK_SIZE,
     semantic_search,
+    chunk_text,
+    
 )
 
 
@@ -27,6 +29,11 @@ def main():
     search_parser.add_argument("--limit", type=int, nargs='?', default=DEFAULT_SEARCH_LIMIT, help="Limit the number of search results")
 
 
+    chunk_parser = subparsers.add_parser("chunk", help="chunk a text")
+    chunk_parser.add_argument("text", type=str, help="Text to chunk")
+    chunk_parser.add_argument("--chunk-size", type=int, nargs='?', default=DEFAULT_CHUNK_SIZE, help="Limit the chunk size of chunking results")
+
+    
 
     subparsers.add_parser("verify_embeddings", help="Verify embeddings for the movie dataset")
     args = parser.parse_args()
@@ -40,7 +47,8 @@ def main():
 
         case "search":
             semantic_search(args.query, limit=args.limit)
-
+        case "chunk":
+            chunk_text(args.text, chunk_size = args.chunk_size)
         case "verify_embeddings":
             verify_embeddings()
         
