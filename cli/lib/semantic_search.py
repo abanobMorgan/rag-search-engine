@@ -34,7 +34,6 @@ class SemanticSearch():
         self.embeddings = self.model.encode(movie_strings, show_progress_bar=True)
         np.save(self.movie_embeddings, self.embeddings)
         return self.embeddings
-    
     def load_or_create_embeddings(self, documents): 
         self.documents = documents
         self.document_map = {i: doc for i, doc in enumerate(documents)}
@@ -44,7 +43,14 @@ class SemanticSearch():
                 return self.embeddings
         
         return self.build_embeddings(documents)
-        
+def embed_query_text(query):
+    search_instance = SemanticSearch()
+    query_embedding = search_instance.generate_embedding(query)
+    
+    print(f"Query: {query}")
+    print(f"First 5 dimensions: {query_embedding[:5]}")
+    print(f"Shape: {query_embedding.shape}")
+
 
 def verify_model(): 
     search_instance = SemanticSearch()

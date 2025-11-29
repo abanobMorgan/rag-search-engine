@@ -5,7 +5,7 @@ from lib.semantic_search import (
     verify_model, 
     embed_text, 
     verify_embeddings, 
-    
+    embed_query_text,
 )
 
 
@@ -17,6 +17,9 @@ def main():
     embed_parser = subparsers.add_parser( "embed_text", help="embed a single text")
     embed_parser.add_argument("text", type=str, help="Text to embed")
 
+    query_parser = subparsers.add_parser("embedquery", help="Embed a query text")
+    query_parser.add_argument("query", type=str, help="Query text to embed")
+
     subparsers.add_parser("verify_embeddings", help="Verify embeddings for the movie dataset")
     args = parser.parse_args()
 
@@ -26,6 +29,9 @@ def main():
 
         case "embed_text":
             embed_text(args.text)
+
+        case "embedquery": 
+            embed_query_text(args.query)
         case "verify_embeddings":
             verify_embeddings()
         
