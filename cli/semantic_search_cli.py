@@ -6,6 +6,8 @@ from lib.semantic_search import (
     embed_text, 
     verify_embeddings, 
     embed_query_text,
+    DEFAULT_SEARCH_LIMIT,
+    semantic_search,
 )
 
 
@@ -20,6 +22,12 @@ def main():
     query_parser = subparsers.add_parser("embedquery", help="Embed a query text")
     query_parser.add_argument("query", type=str, help="Query text to embed")
 
+    search_parser = subparsers.add_parser("search", help="search a query text")
+    search_parser.add_argument("query", type=str, help="Query text to embed")
+    search_parser.add_argument("--limit", type=int, nargs='?', default=DEFAULT_SEARCH_LIMIT, help="Limit the number of search results")
+
+
+
     subparsers.add_parser("verify_embeddings", help="Verify embeddings for the movie dataset")
     args = parser.parse_args()
 
@@ -30,8 +38,9 @@ def main():
         case "embed_text":
             embed_text(args.text)
 
-        case "embedquery": 
-            embed_query_text(args.query)
+        case "search":
+            semantic_search(args.query, limit=args.limit)
+
         case "verify_embeddings":
             verify_embeddings()
         

@@ -4,7 +4,7 @@ import os
 from sentence_transformers import SentenceTransformer
 import numpy as np
 from .search_utils import (
-    CACHE_DIR, 
+    CACHE_DIR, DEFAULT_SEARCH_LIMIT,
     load_movies,
 )
 
@@ -43,10 +43,34 @@ class SemanticSearch():
                 return self.embeddings
         
         return self.build_embeddings(documents)
+    def search(self, query, limit=DEFAULT_SEARCH_LIMIT) : 
+        if self.embeddings is None or self.embeddings.size == 0:
+            raise ValueError("No embeddings loaded. Call `load_or_create_embeddings` first.")
+        if self.documents is None or len(self.documents) == 0:
+            raise ValueError("No documents loaded. Call `load_or_create_embeddings` first.")
+    
+        query_embedding = self.generate_embedding(query)
+        similarities = [
+            (cosine_similarity(query_embedding, doc_embedding), self.documents[idx])
+            for idx, doc_embedding in enumerate(self.embeddings)
+        ]
+        similarities.sort(key=lambda x: x[0], reverse=True)
+        results = [] 
+        for score, doc in similarities[:limit]: 
+            results.append(
+                {
+                    "score": score,
+                    "title" : doc["title"], 
+                    "description": doc["description"],
+                }
+            )
+        return results
+    
+
 def embed_query_text(query):
     search_instance = SemanticSearch()
     query_embedding = search_instance.generate_embedding(query)
-    
+
     print(f"Query: {query}")
     print(f"First 5 dimensions: {query_embedding[:5]}")
     print(f"Shape: {query_embedding.shape}")
@@ -71,3 +95,29 @@ def verify_embeddings():
     embeddings = search_instance.load_or_create_embeddings(documents)
     print(f"Number of docs:   {len(documents)}")
     print(f"Embeddings shape: {embeddings.shape[0]} vectors in {embeddings.shape[1]} dimensions")
+
+def cosine_similarity(vec1, vec2):
+    dot_product = np.dot(vec1, vec2)
+    norm1 = np.linalg.norm(vec1)
+    norm2 = np.linalg.norm(vec2)
+
+    if norm1 == 0 or norm2 == 0:
+        return 0.0
+
+    return dot_product / (norm1 * norm2)
+
+def semantic_search(query, limit=DEFAULT_SEARCH_LIMIT):
+    search_instance = SemanticSearch()
+    documents = load_movies()
+    search_instance.load_or_create_embeddings(documents)
+    
+    results = search_instance.search(query, limit=limit)
+    
+    print(f"Query: {query}")
+    print(f"Top {len(results)} results:")
+    print()
+
+    for i, result in enumerate(results, 1):
+        print(f"{i}. {result['title']} (score: {result['score']:.4f})")
+        print(f"   {result['description'][:100]}...")
+        print()
