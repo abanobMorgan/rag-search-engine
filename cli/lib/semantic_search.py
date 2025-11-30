@@ -7,7 +7,10 @@ from sentence_transformers import SentenceTransformer
 import numpy as np
 from .search_utils import (
     DEFAULT_SEARCH_LIMIT, DEFAULT_CHUNK_SIZE,DEFAULT_CHUNK_OVERLAP, DEFAULT_SEMANTIC_CHUNK_SIZE,
-    CACHE_DIR, MOVIE_EMBEDDINGS_PATH, CHUNK_EMBEDDINGS_PATH, CHUNK_METADATA_PATH,
+    CACHE_DIR, CHUNK_EMBEDDINGS_PATH, CHUNK_METADATA_PATH,
+    DOCUMENT_PREVIEW_LENGTH,
+    MOVIE_EMBEDDINGS_PATH,
+    format_search_result,
 
     load_movies,
 )
@@ -133,6 +136,38 @@ class ChunkedSemanticSearch(SemanticSearch):
 
         return self.build_chunk_embeddings(documents)
 
+    def search_chunks(self, query: str, limit: int = 10): 
+        if self.chunk_embeddings is None or self.chunk_metadata is None:
+            raise ValueError("No chunk embeddings loaded. Call load_or_create_chunk_embeddings first." )
+        query_ebmbedding = self.generate_embedding(query)
+        chunk_scores =[]
+        for idx, chunk_embedding in enumerate(self.chunk_embeddings): 
+            chunk_scores.append(
+                {
+                    "chunk_idx": idx,
+                    "movie_idx": self.chunk_metadata[idx]["movie_idx"],
+                    "score": cosine_similarity(query_ebmbedding, chunk_embedding),
+                }
+            )
+        movie_scores = {}
+        for chunk_score in chunk_scores:
+            movie_idx = chunk_score["movie_idx"]
+            if (movie_idx not in movie_scores or chunk_score["score"] > movie_scores[movie_idx]):
+                movie_scores[movie_idx] = chunk_score["score"]
+        sorted_movies = sorted(movie_scores.items(), key=lambda x: x[1], reverse=True)
+        results = []
+        for movie_idx, score in sorted_movies[:limit]:
+            doc = self.documents[movie_idx]
+            results.append(
+                format_search_result(
+                    doc_id=doc["id"],
+                    title=doc["title"],
+                    document=doc["description"][:DOCUMENT_PREVIEW_LENGTH],
+                    score=score,
+                )
+            )
+
+        return results
 def embed_query_text(query):
     search_instance = SemanticSearch()
     query_embedding = search_instance.generate_embedding(query)
@@ -235,3 +270,12 @@ def embed_chunks_command() -> np.ndarray:
     movies = load_movies()
     searcher = ChunkedSemanticSearch()
     return searcher.load_or_create_chunk_embeddings(movies)
+
+
+def search_chunked_command(query: str, limit: int = DEFAULT_SEARCH_LIMIT) -> dict:
+    movies = load_movies()
+    searcher = ChunkedSemanticSearch()
+    searcher.load_or_create_chunk_embeddings(movies)
+    results = searcher.search_chunks(query, limit)
+    return {"query": query, "results": results}
+
