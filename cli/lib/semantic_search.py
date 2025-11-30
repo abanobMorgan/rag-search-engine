@@ -4,7 +4,7 @@ import os
 from sentence_transformers import SentenceTransformer
 import numpy as np
 from .search_utils import (
-    CACHE_DIR, DEFAULT_SEARCH_LIMIT, DEFAULT_CHUNK_SIZE,
+    CACHE_DIR, DEFAULT_SEARCH_LIMIT, DEFAULT_CHUNK_SIZE,DEFAULT_CHUNK_OVERLAP,
     load_movies,
 )
 
@@ -122,15 +122,24 @@ def semantic_search(query, limit=DEFAULT_SEARCH_LIMIT):
         print(f"   {result['description'][:100]}...")
         print()
 
-def fixed_size_chunking(text: str, chunk_size: int = DEFAULT_CHUNK_SIZE) -> list[str]:
+def fixed_size_chunking(text: str, chunk_size: int = DEFAULT_CHUNK_SIZE, overlap: int = DEFAULT_CHUNK_OVERLAP,) -> list[str]:
     words = text.split()
-    chunks = [
-        " ".join(words[i: i+chunk_size] ) for i in range(0, len(words), chunk_size)
-    ]
+    chunks = []
+
+    n_words = len(words)
+    i = 0
+    while i < n_words:
+        chunk_words = words[i : i + chunk_size]
+        if chunks and len(chunk_words) <= overlap:
+            break
+
+        chunks.append(" ".join(chunk_words))
+        i += chunk_size - overlap
+
     return chunks
 
-def chunk_text(text, chunk_size=DEFAULT_CHUNK_SIZE): 
-    chunks = fixed_size_chunking(text, chunk_size)
+def chunk_text(text, chunk_size=DEFAULT_CHUNK_SIZE, overlap: int = DEFAULT_CHUNK_OVERLAP,): 
+    chunks = fixed_size_chunking(text, chunk_size, overlap)
     print(f"Chunking {len(text)} characters")
     for i, chunk in enumerate(chunks, 1): 
 
