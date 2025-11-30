@@ -1,11 +1,14 @@
 
 
+import json
 import os
 import re
 from sentence_transformers import SentenceTransformer
 import numpy as np
 from .search_utils import (
-    CACHE_DIR, DEFAULT_SEARCH_LIMIT, DEFAULT_CHUNK_SIZE,DEFAULT_CHUNK_OVERLAP, MAX_CHUNK_SIZE,
+    DEFAULT_SEARCH_LIMIT, DEFAULT_CHUNK_SIZE,DEFAULT_CHUNK_OVERLAP, DEFAULT_SEMANTIC_CHUNK_SIZE,
+    CACHE_DIR, MOVIE_EMBEDDINGS_PATH, CHUNK_EMBEDDINGS_PATH, CHUNK_METADATA_PATH,
+
     load_movies,
 )
 
@@ -67,6 +70,68 @@ class SemanticSearch():
             )
         return results
     
+
+
+class ChunkedSemanticSearch(SemanticSearch):
+    def __init__(self, model_name: str = "all-MiniLM-L6-v2") -> None:
+        super().__init__(model_name)
+        self.chunk_embeddings = None
+        self.chunk_metadata = None
+
+    def build_chunk_embeddings(self, documents: list[dict]) -> np.ndarray:
+        self.documents = documents
+        self.document_map = {}
+        for doc in documents:
+            self.document_map[doc["id"]] = doc
+
+        all_chunks = []
+        chunk_metadata = []
+
+        for idx, doc in enumerate(documents):
+            text = doc.get("description", "")
+            if not text.strip():
+                continue
+
+            chunks = semantic_chunk(
+                text,
+                max_chunk_size=DEFAULT_SEMANTIC_CHUNK_SIZE,
+                overlap=DEFAULT_CHUNK_OVERLAP,
+            )
+
+            for i, chunk in enumerate(chunks):
+                all_chunks.append(chunk)
+                chunk_metadata.append(
+                    {"movie_idx": idx, "chunk_idx": i, "total_chunks": len(chunks)}
+                )
+
+        self.chunk_embeddings = self.model.encode(all_chunks, show_progress_bar=True)
+        self.chunk_metadata = chunk_metadata
+
+        os.makedirs(os.path.dirname(CHUNK_EMBEDDINGS_PATH), exist_ok=True)
+        np.save(CHUNK_EMBEDDINGS_PATH, self.chunk_embeddings)
+        with open(CHUNK_METADATA_PATH, "w") as f:
+            json.dump(
+                {"chunks": chunk_metadata, "total_chunks": len(all_chunks)}, f, indent=2
+            )
+
+        return self.chunk_embeddings
+
+    def load_or_create_chunk_embeddings(self, documents: list[dict]) -> np.ndarray:
+        self.documents = documents
+        self.document_map = {}
+        for doc in documents:
+            self.document_map[doc["id"]] = doc
+
+        if os.path.exists(CHUNK_EMBEDDINGS_PATH) and os.path.exists(
+            CHUNK_METADATA_PATH
+        ):
+            self.chunk_embeddings = np.load(CHUNK_EMBEDDINGS_PATH)
+            with open(CHUNK_METADATA_PATH, "r") as f:
+                data = json.load(f)
+                self.chunk_metadata = data["chunks"]
+            return self.chunk_embeddings
+
+        return self.build_chunk_embeddings(documents)
 
 def embed_query_text(query):
     search_instance = SemanticSearch()
@@ -146,7 +211,7 @@ def chunk_text(text, chunk_size=DEFAULT_CHUNK_SIZE, overlap: int = DEFAULT_CHUNK
 
         print(f"{i}. {chunk}")
 
-def semantic_chunk(text: str, max_chunk_size: int = MAX_CHUNK_SIZE, overlap: int = DEFAULT_CHUNK_OVERLAP,) -> list[str]:
+def semantic_chunk(text: str, max_chunk_size: int = DEFAULT_SEMANTIC_CHUNK_SIZE, overlap: int = DEFAULT_CHUNK_OVERLAP,) -> list[str]:
     sentences = re.split(r"(?<=[.!?])\s+", text)
     chunks = []
     i = 0
@@ -160,8 +225,13 @@ def semantic_chunk(text: str, max_chunk_size: int = MAX_CHUNK_SIZE, overlap: int
     return chunks
 
 
-def semantic_chunk_text(text, max_chunk_size=MAX_CHUNK_SIZE, overlap: int = DEFAULT_CHUNK_OVERLAP,):
+def semantic_chunk_text(text, max_chunk_size=DEFAULT_SEMANTIC_CHUNK_SIZE, overlap: int = DEFAULT_CHUNK_OVERLAP,):
     chunks = semantic_chunk(text, max_chunk_size, overlap)
     print(f"Semantically chunking {len(text)} characters")
     for i, chunk in enumerate(chunks):
         print(f"{i + 1}. {chunk}")
+
+def embed_chunks_command() -> np.ndarray:
+    movies = load_movies()
+    searcher = ChunkedSemanticSearch()
+    return searcher.load_or_create_chunk_embeddings(movies)
