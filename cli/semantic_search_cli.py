@@ -6,10 +6,10 @@ from lib.semantic_search import (
     embed_text, 
     verify_embeddings, 
     embed_query_text,
-    DEFAULT_SEARCH_LIMIT,DEFAULT_CHUNK_SIZE,DEFAULT_CHUNK_OVERLAP, 
+    DEFAULT_SEARCH_LIMIT,DEFAULT_CHUNK_SIZE,DEFAULT_CHUNK_OVERLAP, MAX_CHUNK_SIZE,
     semantic_search,
     chunk_text,
-    
+    semantic_chunk_text,
 )
 
 
@@ -34,6 +34,10 @@ def main():
     chunk_parser.add_argument("--chunk-size", type=int, nargs='?', default=DEFAULT_CHUNK_SIZE, help="Limit the chunk size of chunking results")
     chunk_parser.add_argument("--overlap", type=int, nargs='?', default=DEFAULT_CHUNK_OVERLAP, help="Number of words to overlap between chunks")
 
+    chunk_parser = subparsers.add_parser("semantic_chunk", help="chunk a text")
+    chunk_parser.add_argument("text", type=str, help="Text to chunk")
+    chunk_parser.add_argument("--max-chunk-size", type=int, nargs='?', default=MAX_CHUNK_SIZE, help="Limit the chunk size of chunking results")
+    chunk_parser.add_argument("--overlap", type=int, nargs='?', default=DEFAULT_CHUNK_OVERLAP, help="Number of words to overlap between chunks")
     
 
     subparsers.add_parser("verify_embeddings", help="Verify embeddings for the movie dataset")
@@ -50,6 +54,8 @@ def main():
             semantic_search(args.query, limit=args.limit)
         case "chunk":
             chunk_text(text = args.text, chunk_size = args.chunk_size, overlap=args.overlap)
+        case "semantic_chunk":
+            semantic_chunk_text(text=args.text, max_chunk_size=args.max_chunk_size, overlap=args.overlap)
         case "verify_embeddings":
             verify_embeddings()
         

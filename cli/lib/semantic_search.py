@@ -1,10 +1,11 @@
 
 
 import os
+import re
 from sentence_transformers import SentenceTransformer
 import numpy as np
 from .search_utils import (
-    CACHE_DIR, DEFAULT_SEARCH_LIMIT, DEFAULT_CHUNK_SIZE,DEFAULT_CHUNK_OVERLAP,
+    CACHE_DIR, DEFAULT_SEARCH_LIMIT, DEFAULT_CHUNK_SIZE,DEFAULT_CHUNK_OVERLAP, MAX_CHUNK_SIZE,
     load_movies,
 )
 
@@ -144,3 +145,23 @@ def chunk_text(text, chunk_size=DEFAULT_CHUNK_SIZE, overlap: int = DEFAULT_CHUNK
     for i, chunk in enumerate(chunks, 1): 
 
         print(f"{i}. {chunk}")
+
+def semantic_chunk(text: str, max_chunk_size: int = MAX_CHUNK_SIZE, overlap: int = DEFAULT_CHUNK_OVERLAP,) -> list[str]:
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    chunks = []
+    i = 0
+    n_sentences = len(sentences)
+    while i < n_sentences:
+        chunk_sentences = sentences[i : i + max_chunk_size]
+        if chunks and len(chunk_sentences) <= overlap:
+            break
+        chunks.append(" ".join(chunk_sentences))
+        i += max_chunk_size - overlap
+    return chunks
+
+
+def semantic_chunk_text(text, max_chunk_size=MAX_CHUNK_SIZE, overlap: int = DEFAULT_CHUNK_OVERLAP,):
+    chunks = semantic_chunk(text, max_chunk_size, overlap)
+    print(f"Semantically chunking {len(text)} characters")
+    for i, chunk in enumerate(chunks):
+        print(f"{i + 1}. {chunk}")
