@@ -4,13 +4,13 @@ from .keyword_search import InvertedIndex
 from .semantic_search import (
     ChunkedSemanticSearch,
     DEFAULT_SEARCH_LIMIT,
+    RRF_K,
 
 )
 from .search_utils import (
     DEFAULT_ALPHA,
     format_search_result,
     load_movies,
-
 )
 
 
@@ -35,11 +35,71 @@ class HybridSearch:
         combined = combine_search_results(bm25_results, semantic_results, alpha)
         return combined[:limit]
     
-
-
-
     def rrf_search(self, query, k, limit=10):
-        raise NotImplementedError("RRF hybrid search is not implemented yet.")
+        bm25_results = self._bm25_search(query, limit*500)
+        semantic_results = self.semantic_search.search_chunks(query, limit*500)
+        combined = combine_with_rrf(bm25_results, semantic_results, k)
+        return combined[:limit]
+
+def combine_with_rrf(bm25_results, semantic_results, k: int = RRF_K):
+    """
+    Combine BM25 and semantic search results using Reciprocal Rank Fusion (RRF).
+
+    Parameters
+    ----------
+    bm25_results : list[dict]
+        Ranked BM25 results (best first), each with at least 'doc_id'
+    semantic_results : list[dict]
+        Ranked semantic results (best first), each with at least 'doc_id'
+    k : int
+        RRF constant
+
+    Returns
+    -------
+    list[dict]
+        Documents sorted by combined RRF score (descending)
+    """
+    def rrf_score(rank, k=k):
+        return 1 / (k + rank)
+    def normalize_rank(results: list[dict], docs: dict) -> list[dict]:
+        for rank, doc in enumerate(results, start=1):
+            # print(doc)
+            doc_id = doc["id"]
+
+            if doc_id not in docs:
+                docs[doc_id] = {
+                    "doc_id": doc_id,
+                    "document": doc,
+                    "bm25_rank": None,
+                    "semantic_rank": None,
+                    "rrf_score": 0.0,
+                }
+
+            docs[doc_id]["bm25_rank"] = rank
+            docs[doc_id]["rrf_score"] += rrf_score(rank, k)
+    
+    docs = {}  # doc_id -> document info + ranks + rrf_score
+
+    # -------------------------
+    # Process BM25 results
+    # -------------------------
+    normalize_rank(bm25_results, docs)
+    # -------------------------
+    # Process semantic results
+    # -------------------------
+    normalize_rank(semantic_results, docs)
+   
+    # -------------------------
+    # Sort by RRF score (descending)
+    # -------------------------
+    fused_results = sorted(
+        docs.values(),
+        key=lambda x: x["rrf_score"],
+        reverse=True,
+    )
+
+    return fused_results
+
 def combine_search_results(bm25_results: list[dict], semantic_results: list[dict], alpha: float = DEFAULT_ALPHA) -> list[dict]:
     
     bm25_normalized = normalize_search_results(bm25_results)
@@ -118,7 +178,20 @@ def normalize_search_results(results: list[dict]) -> list[dict]:
 def hybrid_score(bm25_score, semantic_score, alpha=0.5):
     return alpha * bm25_score + (1 - alpha) * semantic_score
 
+def rrf_search_command(query: str, k: int = RRF_K, limit: int = DEFAULT_SEARCH_LIMIT) -> dict:
+    movies = load_movies()
+    movies = load_movies()
+    searcher = HybridSearch(movies)
+    original_query = query
 
+    results = searcher.rrf_search(query, k, limit)
+
+    return {
+        "original_query": original_query,
+        "query": query,
+        "k": k,
+        "results": results,
+    }
 def weighted_search_command(query: str, alpha: float = DEFAULT_ALPHA, limit: int = DEFAULT_SEARCH_LIMIT) -> dict:
     movies = load_movies()
     searcher = HybridSearch(movies)
