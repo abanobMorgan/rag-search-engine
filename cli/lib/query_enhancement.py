@@ -1,13 +1,12 @@
 import os
 from typing import Optional
-
 from dotenv import load_dotenv
 from google import genai
 
 load_dotenv()
 api_key = os.getenv("gemini_api_key")
 client = genai.Client(api_key=api_key)
-model = "gemini-2.0-flash"
+model =os.getenv("GEMINI_MODEL")
 
 SPELL_PROMPT = """Fix any spelling errors in this movie search query.
 
@@ -50,7 +49,6 @@ Examples:
 Query: "{query}"
 
 """
-
 def spell_correct(query: str) -> str:
     prompt = SPELL_PROMPT.format(query=query)
     response = client.models.generate_content(model=model, contents=prompt)

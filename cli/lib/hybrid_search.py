@@ -1,4 +1,5 @@
 import os
+from typing import Optional
 from .keyword_search import InvertedIndex
 from .semantic_search import (
     ChunkedSemanticSearch,
@@ -7,9 +8,11 @@ from .semantic_search import (
 
 )
 from .query_enhancement import enhance_query
+from .reranking import rerank_query 
+
 
 from .search_utils import (
-    DEFAULT_ALPHA,
+    DEFAULT_ALPHA, SEARCH_MULTIPLIER,
     format_search_result,
     load_movies,
 )
@@ -42,7 +45,7 @@ class HybridSearch:
         combined = combine_with_rrf(bm25_results, semantic_results, k)
         return combined[:limit]
 
-def combine_with_rrf(bm25_results, semantic_results, k: int = RRF_K):
+def combine_with_rrf(bm25_results, semantic_results, k: int = RRF_K) -> list[dict]:
     """
     Combine BM25 and semantic search results using Reciprocal Rank Fusion (RRF).
 
@@ -78,7 +81,6 @@ def combine_with_rrf(bm25_results, semantic_results, k: int = RRF_K):
                 docs[doc_id]["rrf_score"] += rrf_score(rank, k)
     
     docs = {}  # doc_id -> document info + ranks + rrf_score
-
     # -------------------------
     # Process BM25 results
     # -------------------------
@@ -87,7 +89,6 @@ def combine_with_rrf(bm25_results, semantic_results, k: int = RRF_K):
     # Process semantic results
     # -------------------------
     normalize_rank(semantic_results, docs)
-   
     # -------------------------
     # Sort by RRF score (descending)
     # -------------------------
@@ -178,21 +179,32 @@ def hybrid_score(bm25_score, semantic_score, alpha=0.5):
     return alpha * bm25_score + (1 - alpha) * semantic_score
 
 
-def rrf_search_command(query: str, k: int = RRF_K, limit: int = DEFAULT_SEARCH_LIMIT, enhance: str = None) -> dict:
+def rrf_search_command(query: str, k: int = RRF_K, rerank_method: Optional[str] = None, limit: int = DEFAULT_SEARCH_LIMIT, enhance: str = None) -> dict:
+    movies = load_movies()
+    searcher = HybridSearch(movies)
+    original_query = query
+    
     if enhance:
         enhanced_query = enhance_query(query, method=enhance)
         print(f"Enhanced query ({enhance}): '{query}' -> '{enhanced_query}'\n")
         query = enhanced_query
-    movies = load_movies()
-    searcher = HybridSearch(movies)
-    original_query = query
+    
+    search_limit = limit * SEARCH_MULTIPLIER if rerank_method else limit
+    results = searcher.rrf_search(query, k, search_limit)
 
-    results = searcher.rrf_search(query, k, limit)
+    reranked = False
+    if rerank_method:
+        results = rerank_query(query, results, method=rerank_method, limit=limit)
+        reranked = True
 
     return {
         "original_query": original_query,
+        "enhanced_query": enhanced_query if enhance else None,
+        "enhance_method": enhance,
         "query": query,
         "k": k,
+        "rerank_method": rerank_method,
+        "reranked": reranked,
         "results": results,
     }
 def weighted_search_command(query: str, alpha: float = DEFAULT_ALPHA, limit: int = DEFAULT_SEARCH_LIMIT) -> dict:
