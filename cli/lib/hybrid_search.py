@@ -3,7 +3,7 @@ from typing import Optional
 
 from .keyword_search import InvertedIndex
 from .query_enhancement import enhance_query
-from .reranking import rerank_query
+from .reranking import rerank
 from .search_utils import (
     DEFAULT_ALPHA,
     DEFAULT_SEARCH_LIMIT,
@@ -127,31 +127,43 @@ def combine_search_results(
     return sorted(hybrid_results, key=lambda x: x["score"], reverse=True)
 
 
+def rrf_score(rank: int, k: int = RRF_K) -> float:
+    return 1 / (k + rank)
 
 
 def reciprocal_rank_fusion(
     bm25_results: list[dict], semantic_results: list[dict], k: int = RRF_K
 ) -> list[dict]:
-    def rrf_score(rank: int, k: int = RRF_K) -> float:
-        return 1 / (k + rank)
     rrf_scores = {}
-    def score_ranking(results):
-        for rank, result in enumerate(results, start=1):
-            doc_id = result["id"]
-            if doc_id not in rrf_scores:
-                rrf_scores[doc_id] = {
-                    "title": result["title"],
-                    "document": result["document"],
-                    "rrf_score": 0.0,
-                    "bm25_rank": None,
-                    "semantic_rank": None,
-                }
-            if rrf_scores[doc_id]["bm25_rank"] is None:
-                rrf_scores[doc_id]["bm25_rank"] = rank
-                rrf_scores[doc_id]["rrf_score"] += rrf_score(rank, k)
-    score_ranking(bm25_results)
-    score_ranking(semantic_results)
-    
+
+    for rank, result in enumerate(bm25_results, start=1):
+        doc_id = result["id"]
+        if doc_id not in rrf_scores:
+            rrf_scores[doc_id] = {
+                "title": result["title"],
+                "document": result["document"],
+                "rrf_score": 0.0,
+                "bm25_rank": None,
+                "semantic_rank": None,
+            }
+        if rrf_scores[doc_id]["bm25_rank"] is None:
+            rrf_scores[doc_id]["bm25_rank"] = rank
+            rrf_scores[doc_id]["rrf_score"] += rrf_score(rank, k)
+
+    for rank, result in enumerate(semantic_results, start=1):
+        doc_id = result["id"]
+        if doc_id not in rrf_scores:
+            rrf_scores[doc_id] = {
+                "title": result["title"],
+                "document": result["document"],
+                "rrf_score": 0.0,
+                "bm25_rank": None,
+                "semantic_rank": None,
+            }
+        if rrf_scores[doc_id]["semantic_rank"] is None:
+            rrf_scores[doc_id]["semantic_rank"] = rank
+            rrf_scores[doc_id]["rrf_score"] += rrf_score(rank, k)
+
     sorted_items = sorted(
         rrf_scores.items(), key=lambda x: x[1]["rrf_score"], reverse=True
     )
@@ -212,7 +224,7 @@ def rrf_search_command(
 
     reranked = False
     if rerank_method:
-        results = rerank_query(query, results, method=rerank_method, limit=limit)
+        results = rerank(query, results, method=rerank_method, limit=limit)
         reranked = True
 
     return {
