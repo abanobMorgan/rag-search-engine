@@ -1,40 +1,73 @@
 import argparse
+
 from lib.hybrid_search import (
-    normalize_search_results, DEFAULT_SEARCH_LIMIT,
-    weighted_search_command,rrf_search_command, 
+    normalize_scores,
+    rrf_search_command,
+    weighted_search_command,
 )
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Hybrid Search CLI")
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
+    normalize_parser = subparsers.add_parser(
+        "normalize", help="Normalize a list of scores"
+    )
+    normalize_parser.add_argument(
+        "scores", nargs="+", type=float, help="List of scores to normalize"
+    )
 
-
-    normalize_parser = subparsers.add_parser( "normalize", help="Normalize a list of scores")
-    normalize_parser.add_argument("scores", nargs="+")
-    weighted_parser = subparsers.add_parser( "weighted-search", help="Perform weighted hybrid search")
+    weighted_parser = subparsers.add_parser(
+        "weighted-search", help="Perform weighted hybrid search"
+    )
     weighted_parser.add_argument("query", type=str, help="Search query")
-    weighted_parser.add_argument("--limit", type=int, default=DEFAULT_SEARCH_LIMIT, help="Number of results to return")
-    weighted_parser.add_argument("--alpha", type=float, default=0.5, help="Weight for BM25 vs Semantic Search")
+    weighted_parser.add_argument(
+        "--alpha",
+        type=float,
+        default=0.5,
+        help="Weight for BM25 vs semantic (0=all semantic, 1=all BM25, default=0.5)",
+    )
+    weighted_parser.add_argument(
+        "--limit", type=int, default=5, help="Number of results to return (default=5)"
+    )
 
-
-
-    rrf_parser = subparsers.add_parser("rrf-search", help="Perform rrf hybrid search")
+    rrf_parser = subparsers.add_parser(
+        "rrf-search", help="Perform Reciprocal Rank Fusion search"
+    )
     rrf_parser.add_argument("query", type=str, help="Search query")
-    rrf_parser.add_argument("-k", type=int, default=60, help="RRF k parameter (default=60)",)
-    rrf_parser.add_argument("--limit", type=int, default=5, help="Number of results to return (default=5)")
-    rrf_parser.add_argument("--enhance", type=str, choices=["spell", "rewrite", "expand"], help="Query enhancement method",)
-    rrf_parser.add_argument("--rerank-method", type=str, choices=["individual"], help="Query reranking method",)
+    rrf_parser.add_argument(
+        "-k",
+        type=int,
+        default=60,
+        help="RRF k parameter controlling weight distribution (default=60)",
+    )
+    rrf_parser.add_argument(
+        "--enhance",
+        type=str,
+        choices=["spell", "expand", "rewrite"],
+        help="Query enhancement method",
+    )
+    rrf_parser.add_argument(
+        "--rerank-method",
+        type=str,
+        choices=["individual", "batch"],
+        help="Reranking method",
+    )
+    rrf_parser.add_argument(
+        "--limit", type=int, default=5, help="Number of results to return (default=5)"
+    )
 
     args = parser.parse_args()
 
     match args.command:
         case "normalize":
-            normalized = normalize_search_results(args.scores)
+            normalized = normalize_scores(args.scores)
             for score in normalized:
                 print(f"* {score:.4f}")
-        case "weighted-search": 
+        case "weighted-search":
             result = weighted_search_command(args.query, args.alpha, args.limit)
+
             print(
                 f"Weighted Hybrid Search Results for '{result['query']}' (alpha={result['alpha']}):"
             )
@@ -49,17 +82,33 @@ def main() -> None:
                     print(
                         f"   BM25: {metadata['bm25_score']:.3f}, Semantic: {metadata['semantic_score']:.3f}"
                     )
-                print(f"   {res['document'][:100]}...\n")
-        case "rrf-search": 
-            
-            result = rrf_search_command(args.query, args.k, args.rerank_method, args.limit, args.enhance)
-            
+                print(f"   {res['document'][:100]}...")
+                print()
+        case "rrf-search":
+            result = rrf_search_command(
+                args.query, args.k, args.enhance, args.rerank_method, args.limit
+            )
+
+            if result["enhanced_query"]:
+                print(
+                    f"Enhanced query ({result['enhance_method']}): '{result['original_query']}' -> '{result['enhanced_query']}'\n"
+                )
+
+            if result["reranked"]:
+                print(
+                    f"Reranking top {len(result['results'])} results using {result['rerank_method']} method...\n"
+                )
+
             print(
                 f"Reciprocal Rank Fusion Results for '{result['query']}' (k={result['k']}):"
             )
 
             for i, res in enumerate(result["results"], 1):
                 print(f"{i}. {res['title']}")
+                if "individual_score" in res:
+                    print(f"   Rerank Score: {res.get('individual_score', 0):.3f}/10")
+                if "batch_rank" in res:
+                    print(f"   Rerank Rank: {res.get('batch_rank', 0)}")
                 print(f"   RRF Score: {res.get('score', 0):.3f}")
                 metadata = res.get("metadata", {})
                 ranks = []
@@ -71,7 +120,6 @@ def main() -> None:
                     print(f"   {', '.join(ranks)}")
                 print(f"   {res['document'][:100]}...")
                 print()
-                
         case _:
             parser.print_help()
 

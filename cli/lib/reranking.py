@@ -1,4 +1,4 @@
-import os
+import os, json
 from typing import Optional
 from time import sleep 
 from dotenv import load_dotenv
@@ -26,6 +26,18 @@ Give me ONLY the number in your response, no other text or explanation.
 
 Score:"""
 
+BATCH_RERANKING_PROMPT = """Rank these movies by relevance to the search query.
+
+Query: "{query}"
+
+Movies:
+{doc_list_str}
+
+Return ONLY the IDs in order of relevance (best match first). Return a valid JSON list, nothing else. For example:
+
+[75, 12, 34, 2, 1]
+"""
+
 def individual_reranking( query: str, documents: list[dict], limit: int = 5
 ) -> list[dict]:
     scored_docs = []
@@ -38,15 +50,35 @@ def individual_reranking( query: str, documents: list[dict], limit: int = 5
         score = int(score_text)
         scored_docs.append({**doc, "individual_score": score})
         sleep(3)
-
+    print(f"Completed reranking {len(scored_docs)} documents.")
     scored_docs.sort(key=lambda x: x["individual_score"], reverse=True)
     return scored_docs[:limit]
 
+def batch_reranking(query: str, documents: list[dict], limit: int = 5) -> list[dict]:
+    prompt = BATCH_RERANKING_PROMPT.format(
+        query=query,
+        doc_list_str="\n".join(
+            [f"{doc['id']}: {doc['title']} - {doc['document']}" for doc in documents]
+        ),
+    )
+
+    response = client.models.generate_content(model=model, contents=prompt)
+    try:
+        ids = json.loads(response.text.strip())
+        id_to_doc = {doc["id"]: doc for doc in documents}
+        scored_docs = [id_to_doc[doc_id] for doc_id in ids if doc_id in id_to_doc]
+        print(scored_docs)
+    except (json.JSONDecodeError, KeyError):
+        scored_docs = documents[:limit]
+    return scored_docs[:limit]
 
 def rerank_query(
     query: str, documents: list[dict], method: str = "batch", limit: int = 5
 ) -> list[dict]:
-    if method == "individual":
-        return individual_reranking(query, documents, limit)
-    else:
-        return documents[:limit]
+    match method:
+        case "individual":
+            return individual_reranking(query, documents, limit)
+        case "batch":
+            return batch_reranking(query, documents, limit)
+        case _:
+            return documents[:limit]
