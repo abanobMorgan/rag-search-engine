@@ -28,35 +28,14 @@ def main() -> None:
         default=0.5,
         help="Weight for BM25 vs semantic (0=all semantic, 1=all BM25, default=0.5)",
     )
-    weighted_parser.add_argument(
-        "--limit", type=int, default=5, help="Number of results to return (default=5)"
-    )
+    weighted_parser.add_argument("--limit", type=int, default=5, help="Number of results to return (default=5)")
 
-    rrf_parser = subparsers.add_parser(
-        "rrf-search", help="Perform Reciprocal Rank Fusion search"
-    )
+    rrf_parser = subparsers.add_parser("rrf-search", help="Perform Reciprocal Rank Fusion search")
     rrf_parser.add_argument("query", type=str, help="Search query")
-    rrf_parser.add_argument(
-        "-k",
-        type=int,
-        default=60,
-        help="RRF k parameter controlling weight distribution (default=60)",
-    )
-    rrf_parser.add_argument(
-        "--enhance",
-        type=str,
-        choices=["spell", "expand", "rewrite"],
-        help="Query enhancement method",
-    )
-    rrf_parser.add_argument(
-        "--rerank-method",
-        type=str,
-        choices=["individual", "batch"],
-        help="Reranking method",
-    )
-    rrf_parser.add_argument(
-        "--limit", type=int, default=5, help="Number of results to return (default=5)"
-    )
+    rrf_parser.add_argument("-k", type=int, default=60, help="RRF k parameter controlling weight distribution (default=60)", )
+    rrf_parser.add_argument("--enhance", type=str, choices=["spell", "expand", "rewrite"], help="Query enhancement method",)
+    rrf_parser.add_argument("--rerank-method", type=str, choices=["individual", "batch", "cross_encoder"], help="Reranking method")
+    rrf_parser.add_argument("--limit", type=int, default=5, help="Number of results to return (default=5)")
 
     args = parser.parse_args()
 

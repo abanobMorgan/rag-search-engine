@@ -3,13 +3,12 @@ from typing import Optional
 from time import sleep 
 from dotenv import load_dotenv
 from google import genai
+from sentence_transformers import CrossEncoder
 
 load_dotenv()
 api_key = os.getenv("gemini_api_key")
 client = genai.Client(api_key=api_key)
 model =os.getenv("GEMINI_MODEL")
-
-
 
 INDEVIDUAL_RERANK_PROMPT = """Rate how well this movie matches the search query.
 
@@ -25,7 +24,6 @@ Rate 0-10 (10 = perfect match).
 Give me ONLY the number in your response, no other text or explanation.
 
 Score:"""
-
 BATCH_RERANKING_PROMPT = """Rank these movies by relevance to the search query.
 
 Query: "{query}"
@@ -72,6 +70,19 @@ def batch_reranking(query: str, documents: list[dict], limit: int = 5) -> list[d
         scored_docs = documents[:limit]
     return scored_docs[:limit]
 
+def cross_encoder_reranking(query: str, documents: list[dict], limit: int = 5) -> list[dict]:
+    pairs= []
+    cross_encoder = CrossEncoder("cross-encoder/ms-marco-TinyBERT-L2-v2")
+    for doc in documents:
+        pairs.append([query, f"{doc.get('title', '')} - {doc.get('document', '')}"])
+    scores = cross_encoder.predict(pairs)
+
+    scored_docs = []
+    for i, doc in enumerate(documents):
+        scored_docs.append({**doc, "cross_encoder_score": scores[i]})
+    scored_docs.sort(key=lambda x: x["cross_encoder_score"], reverse=True)
+    return scored_docs[:limit]
+
 def rerank_query(
     query: str, documents: list[dict], method: str = "batch", limit: int = 5
 ) -> list[dict]:
@@ -80,5 +91,7 @@ def rerank_query(
             return individual_reranking(query, documents, limit)
         case "batch":
             return batch_reranking(query, documents, limit)
+        case "cross_encoder":
+            return cross_encoder_reranking(query, documents, limit)
         case _:
             return documents[:limit]
