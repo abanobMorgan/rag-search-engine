@@ -1,5 +1,5 @@
 import os
-
+from dotenv import load_dotenv
 from .keyword_search import InvertedIndex
 from .semantic_search import (
     ChunkedSemanticSearch,
@@ -7,8 +7,9 @@ from .semantic_search import (
     RRF_K,
 
 )
+
 from .search_utils import (
-    DEFAULT_ALPHA,
+    DEFAULT_ALPHA, SPELL_PROMPT,
     format_search_result,
     load_movies,
 )
@@ -62,21 +63,19 @@ def combine_with_rrf(bm25_results, semantic_results, k: int = RRF_K):
     def rrf_score(rank, k=k):
         return 1 / (k + rank)
     def normalize_rank(results: list[dict], docs: dict) -> list[dict]:
-        for rank, doc in enumerate(results, start=1):
-            # print(doc)
-            doc_id = doc["id"]
-
+        for rank, result in enumerate(results, start=1):
+            doc_id = result["id"]
             if doc_id not in docs:
                 docs[doc_id] = {
-                    "doc_id": doc_id,
-                    "document": doc,
+                    "title": result["title"],
+                    "document": result["document"],
+                    "rrf_score": 0.0,
                     "bm25_rank": None,
                     "semantic_rank": None,
-                    "rrf_score": 0.0,
                 }
-
-            docs[doc_id]["bm25_rank"] = rank
-            docs[doc_id]["rrf_score"] += rrf_score(rank, k)
+            if docs[doc_id]["bm25_rank"] is None:
+                docs[doc_id]["bm25_rank"] = rank
+                docs[doc_id]["rrf_score"] += rrf_score(rank, k)
     
     docs = {}  # doc_id -> document info + ranks + rrf_score
 
@@ -177,9 +176,24 @@ def normalize_search_results(results: list[dict]) -> list[dict]:
 
 def hybrid_score(bm25_score, semantic_score, alpha=0.5):
     return alpha * bm25_score + (1 - alpha) * semantic_score
+def spell_correct(query):
+    from google import genai
 
-def rrf_search_command(query: str, k: int = RRF_K, limit: int = DEFAULT_SEARCH_LIMIT) -> dict:
-    movies = load_movies()
+    load_dotenv()
+    api_key = os.environ.get("GEMINI_API_KEY")
+    client = genai.Client(api_key=api_key)
+    prompt = SPELL_PROMPT.format(query=query)
+    response = client.models.generate_content(
+    model="gemini-2.0-flash-001",  contents=prompt,
+)
+    corrected_query = response.text.strip()
+    return corrected_query
+
+def rrf_search_command(query: str, k: int = RRF_K, limit: int = DEFAULT_SEARCH_LIMIT, enhance: str = None) -> dict:
+    print("old query:", query)
+    if enhance == "spell":
+        query = spell_correct(query)
+    print("enhance query:", query)
     movies = load_movies()
     searcher = HybridSearch(movies)
     original_query = query
