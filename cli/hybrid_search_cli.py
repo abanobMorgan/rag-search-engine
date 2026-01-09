@@ -23,7 +23,7 @@ def main() -> None:
     rrf_parser.add_argument("query", type=str, help="Search query")
     rrf_parser.add_argument("-k", type=int, default=60, help="RRF k parameter (default=60)",)
     rrf_parser.add_argument("--limit", type=int, default=5, help="Number of results to return (default=5)")
-    rrf_parser.add_argument("--enhance", type=str, choices=["spell"], help="Query enhancement method",)
+    rrf_parser.add_argument("--enhance", type=str, choices=["spell", "rewrite", "expand"], help="Query enhancement method",)
 
     args = parser.parse_args()
 
@@ -52,7 +52,7 @@ def main() -> None:
         case "rrf-search": 
             
             result = rrf_search_command(args.query, args.k, args.limit, args.enhance)
-
+            
             print(
                 f"Reciprocal Rank Fusion Results for '{result['query']}' (k={result['k']}):"
             )

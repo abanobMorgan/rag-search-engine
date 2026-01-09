@@ -1,5 +1,4 @@
 import os
-from dotenv import load_dotenv
 from .keyword_search import InvertedIndex
 from .semantic_search import (
     ChunkedSemanticSearch,
@@ -7,9 +6,10 @@ from .semantic_search import (
     RRF_K,
 
 )
+from .query_enhancement import enhance_query
 
 from .search_utils import (
-    DEFAULT_ALPHA, SPELL_PROMPT,
+    DEFAULT_ALPHA,
     format_search_result,
     load_movies,
 )
@@ -176,24 +176,13 @@ def normalize_search_results(results: list[dict]) -> list[dict]:
 
 def hybrid_score(bm25_score, semantic_score, alpha=0.5):
     return alpha * bm25_score + (1 - alpha) * semantic_score
-def spell_correct(query):
-    from google import genai
 
-    load_dotenv()
-    api_key = os.environ.get("GEMINI_API_KEY")
-    client = genai.Client(api_key=api_key)
-    prompt = SPELL_PROMPT.format(query=query)
-    response = client.models.generate_content(
-    model="gemini-2.0-flash-001",  contents=prompt,
-)
-    corrected_query = response.text.strip()
-    return corrected_query
 
 def rrf_search_command(query: str, k: int = RRF_K, limit: int = DEFAULT_SEARCH_LIMIT, enhance: str = None) -> dict:
-    print("old query:", query)
-    if enhance == "spell":
-        query = spell_correct(query)
-    print("enhance query:", query)
+    if enhance:
+        enhanced_query = enhance_query(query, method=enhance)
+        print(f"Enhanced query ({enhance}): '{query}' -> '{enhanced_query}'\n")
+        query = enhanced_query
     movies = load_movies()
     searcher = HybridSearch(movies)
     original_query = query
