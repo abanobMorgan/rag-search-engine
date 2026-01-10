@@ -80,7 +80,34 @@ def rag(query, limit=DEFAULT_SEARCH_LIMIT):
         "answer": answer,
     }
 
-def summarize(query, limit=DEFAULT_SEARCH_LIMIT):
+
+def multi_document_summary(search_results, query, limit=5):
+    docs_text = ""
+    for i, result in enumerate(search_results[:limit], start=1):
+        docs_text += f"Document {i}: {result['title']}; {result['document']}\n\n"
+
+    prompt = f"""Provide information useful to this query by synthesizing information from multiple search results in detail.
+
+The goal is to provide comprehensive information so that users know what their options are.
+
+Your response should be information-dense and concise, with several key pieces of information about the genre, plot, etc. of each movie.
+
+This should be tailored to Hoopla users. Hoopla is a movie streaming service.
+
+Query: {query}
+
+Search Results:
+{docs_text}
+
+Provide a comprehensive 3–4 sentence answer that combines information from multiple sources:"""
+
+    response = client.models.generate_content(model=model, contents=prompt)
+    return (response.text or "").strip()
+def rag_command(query):
+    return rag(query)
+
+
+def summarize_command(query, limit=5):
     movies = load_movies()
     hybrid_search = HybridSearch(movies)
 
@@ -89,22 +116,12 @@ def summarize(query, limit=DEFAULT_SEARCH_LIMIT):
     )
 
     if not search_results:
-        return {
-            "query": query,
-            "search_results": [],
-            "error": "No results found",
-        }
+        return {"query": query, "error": "No results found"}
 
-    summarize_ans = summarize_answer(search_results, query, limit)
+    summary = multi_document_summary(search_results, query, limit)
+
     return {
         "query": query,
+        "summary": summary,
         "search_results": search_results[:limit],
-        "summarize_answer": summarize_ans, 
     }
-def rag_command(query):
-    return rag(query)
-
-
-
-def summarize_command(query, limit):
-    return summarize(query, limit)
