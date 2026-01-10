@@ -1,5 +1,9 @@
 import argparse
-from lib.augmented_generation import rag_command, summarize_command
+from lib.augmented_generation import (
+    rag_command,
+    summarize_command,
+    citations_command,
+)
 
 def main():
     parser = argparse.ArgumentParser(description="Retrieval Augmented Generation CLI")
@@ -15,6 +19,15 @@ def main():
     )
     summarize_parser.add_argument("query", type=str, help="Search query for RAG")
     summarize_parser.add_argument("--limit", type=int, default=5, help="Number of results to return (default=5)")
+    
+    
+        
+    citations_parser = subparsers.add_parser(
+        "citations", help="Perform RAG (search + citations answer)"
+    )
+    citations_parser.add_argument("query", type=str, help="Search query for RAG")
+    citations_parser.add_argument("--limit", type=int, default=5, help="Number of results to return (default=5)")
+
     args = parser.parse_args()
 
     match args.command:
@@ -39,6 +52,16 @@ def main():
 
             print("\nLLM Summary:")
             print(results["summary"])
+        case "citations":
+            query = args.query
+            # do RAG stuff here
+            results = citations_command(query, args.limit)
+            print("Search Results:")
+            for document in results["search_results"]:
+                print(f"  - {document['title']}")
+
+            print("\nLLM Answer:")
+            print(results["citations"])
 
         case _:
             parser.print_help()
