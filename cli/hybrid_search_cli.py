@@ -88,7 +88,6 @@ def main() -> None:
             )
 
             for i, res in enumerate(result["results"], 1):
-                print(res)
                 print(f"{i}. {res['title']}")
                 if "individual_score" in res:
                     print(f"   Rerank Score: {res.get('individual_score', 0):.3f}/10")
