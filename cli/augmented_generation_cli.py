@@ -3,6 +3,7 @@ from lib.augmented_generation import (
     rag_command,
     summarize_command,
     citations_command,
+    question_command,
 )
 
 def main():
@@ -27,6 +28,12 @@ def main():
     )
     citations_parser.add_argument("query", type=str, help="Search query for RAG")
     citations_parser.add_argument("--limit", type=int, default=5, help="Number of results to return (default=5)")
+
+    question_parser = subparsers.add_parser(
+        "question", help="Perform RAG (search + question answer)"
+    )
+    question_parser.add_argument("question", type=str, help="Question for RAG")
+    question_parser.add_argument("--limit", type=int, default=5, help="Number of results to return (default=5)")
 
     args = parser.parse_args()
 
@@ -62,6 +69,16 @@ def main():
 
             print("\nLLM Answer:")
             print(results["citations"])
+        case "question":
+            question = args.question
+            # do RAG stuff here
+            results = question_command(question, args.limit)
+            print("Search Results:")
+            for document in results["search_results"]:
+                print(f"  - {document['title']}")
+
+            print("\nLLM Answer:")
+            print(results["answer"])
 
         case _:
             parser.print_help()
