@@ -38,7 +38,7 @@ def main():
                 print(f"  - {document['title']}")
 
             print("\nLLM Summary:")
-            print(results["summarize_answer"])
+            print(results["summary"])
 
         case _:
             parser.print_help()
