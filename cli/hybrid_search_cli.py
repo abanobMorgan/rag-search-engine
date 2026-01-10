@@ -5,6 +5,7 @@ from lib.hybrid_search import (
     rrf_search_command,
     weighted_search_command,
 )
+from lib.evaluation import llm_judge_results
 
 
 def main() -> None:
@@ -36,6 +37,7 @@ def main() -> None:
     rrf_parser.add_argument("--enhance", type=str, choices=["spell", "expand", "rewrite"], help="Query enhancement method",)
     rrf_parser.add_argument("--rerank-method", type=str, choices=["individual", "batch", "cross_encoder"], help="Reranking method")
     rrf_parser.add_argument("--limit", type=int, default=5, help="Number of results to return (default=5)")
+    rrf_parser.add_argument("--evaluate", action="store_true", help="Evaluate results with LLM")
 
     args = parser.parse_args()
 
@@ -77,12 +79,16 @@ def main() -> None:
                 print(
                     f"Reranking top {len(result['results'])} results using {result['rerank_method']} method...\n"
                 )
-
+            if args.evaluate:
+                llm_scores = llm_judge_results(args.query, result["results"])
+                for res, score in zip(result["results"], llm_scores):
+                    print(f" '{res['title']}': {score}/3")
             print(
                 f"Reciprocal Rank Fusion Results for '{result['query']}' (k={result['k']}):"
             )
 
             for i, res in enumerate(result["results"], 1):
+                print(res)
                 print(f"{i}. {res['title']}")
                 if "individual_score" in res:
                     print(f"   Rerank Score: {res.get('individual_score', 0):.3f}/10")
